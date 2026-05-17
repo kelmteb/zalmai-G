@@ -1,0 +1,569 @@
+
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GROUP CHAT</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:sans-serif;
+}
+
+body{
+background:#0f172a;
+height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+color:white;
+overflow:hidden;
+}
+
+#loginPage{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:#0f172a;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+gap:20px;
+z-index:999;
+}
+
+#loginPage h1{
+font-size:45px;
+color:#38bdf8;
+}
+
+#googleLogin{
+padding:15px 30px;
+border:none;
+border-radius:15px;
+background:#38bdf8;
+color:white;
+font-size:18px;
+cursor:pointer;
+}
+
+.app{
+width:95%;
+max-width:1200px;
+height:92vh;
+background:#1e293b;
+border-radius:20px;
+overflow:hidden;
+display:flex;
+}
+
+.sidebar{
+width:320px;
+background:#111827;
+padding:20px;
+overflow:auto;
+}
+
+.logo{
+font-size:28px;
+font-weight:bold;
+margin-bottom:20px;
+color:#38bdf8;
+}
+
+.profile{
+text-align:center;
+margin-bottom:20px;
+}
+
+.profile img{
+width:90px;
+height:90px;
+border-radius:50%;
+object-fit:cover;
+border:3px solid #38bdf8;
+}
+
+.profile h3{
+margin-top:10px;
+}
+
+input,select{
+width:100%;
+padding:12px;
+border:none;
+outline:none;
+border-radius:12px;
+margin-bottom:10px;
+background:#1e293b;
+color:white;
+}
+
+button{
+width:100%;
+padding:12px;
+border:none;
+border-radius:12px;
+background:#38bdf8;
+color:white;
+font-weight:bold;
+cursor:pointer;
+}
+
+.groups{
+margin-top:20px;
+}
+
+.group{
+background:#1e293b;
+padding:15px;
+border-radius:15px;
+margin-bottom:10px;
+cursor:pointer;
+}
+
+.chat{
+flex:1;
+display:flex;
+flex-direction:column;
+}
+
+.top{
+padding:20px;
+background:#0f172a;
+font-size:22px;
+font-weight:bold;
+border-bottom:1px solid #334155;
+}
+
+.messages{
+flex:1;
+padding:20px;
+overflow:auto;
+}
+
+.msg{
+background:#334155;
+padding:12px;
+border-radius:15px;
+margin-bottom:10px;
+max-width:70%;
+}
+
+.msg img{
+width:40px;
+height:40px;
+border-radius:50%;
+vertical-align:middle;
+margin-right:5px;
+}
+
+.send{
+display:flex;
+gap:10px;
+padding:20px;
+background:#111827;
+}
+
+.send input{
+margin:0;
+}
+
+small{
+opacity:.7;
+}
+
+@media(max-width:700px){
+
+.app{
+flex-direction:column;
+width:100%;
+height:100vh;
+border-radius:0;
+}
+
+.sidebar{
+width:100%;
+height:300px;
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="loginPage">
+
+<h1>GROUP CHAT</h1>
+
+<button id="googleLogin">
+ورود با جیمیل
+</button>
+
+</div>
+
+<div class="app">
+
+<div class="sidebar">
+
+<div class="logo">
+GROUP CHAT
+</div>
+
+<div class="profile">
+
+<img id="photo"
+src="https://i.pravatar.cc/150">
+
+<h3 id="name">
+User
+</h3>
+
+<p id="email"></p>
+
+<input type="file"
+id="profileInput">
+
+</div>
+
+<input type="text"
+id="groupName"
+placeholder="اسم گروه">
+
+<select id="groupType">
+
+<option value="public">
+عمومی
+</option>
+
+<option value="private">
+شخصی
+</option>
+
+</select>
+
+<button onclick="createGroup()">
+ساخت گروه
+</button>
+
+<input type="text"
+id="search"
+placeholder="سرچ گروه"
+onkeyup="searchGroup()">
+
+<div class="groups"
+id="groups"></div>
+
+</div>
+
+<div class="chat">
+
+<div class="top"
+id="chatTitle">
+انتخاب گروه
+</div>
+
+<div class="messages"
+id="messages"></div>
+
+<div class="send">
+
+<input type="text"
+id="messageInput"
+placeholder="پیام بنویس...">
+
+<button onclick="sendMessage()">
+ارسال
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+getAuth,
+GoogleAuthProvider,
+signInWithPopup
+}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import {
+getDatabase,
+ref,
+push,
+onChildAdded
+}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+
+apiKey:"YOUR_API_KEY",
+
+authDomain:
+"YOUR_PROJECT.firebaseapp.com",
+
+databaseURL:
+"https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+
+projectId:"YOUR_PROJECT",
+
+storageBucket:
+"YOUR_PROJECT.appspot.com",
+
+messagingSenderId:"123456",
+
+appId:"123456"
+
+};
+
+const app =
+initializeApp(firebaseConfig);
+
+const auth =
+getAuth(app);
+
+const db =
+getDatabase(app);
+
+const provider =
+new GoogleAuthProvider();
+
+let currentGroup = "";
+
+let currentUser = null;
+
+document.getElementById("googleLogin")
+.onclick = ()=>{
+
+signInWithPopup(auth,provider)
+
+.then((result)=>{
+
+currentUser = result.user;
+
+document.getElementById("name")
+.innerText =
+currentUser.displayName;
+
+document.getElementById("email")
+.innerText =
+currentUser.email;
+
+document.getElementById("photo")
+.src =
+currentUser.photoURL;
+
+document.getElementById("loginPage")
+.style.display = "none";
+
+});
+
+}
+
+document.getElementById("profileInput")
+.addEventListener("change",(e)=>{
+
+const file = e.target.files[0];
+
+if(file){
+
+document.getElementById("photo")
+.src =
+URL.createObjectURL(file);
+
+}
+
+});
+
+window.createGroup = function(){
+
+let name =
+document.getElementById("groupName")
+.value;
+
+let type =
+document.getElementById("groupType")
+.value;
+
+if(name != ""){
+
+push(ref(db,"groups"),{
+
+name:name,
+type:type
+
+});
+
+document.getElementById("groupName")
+.value = "";
+
+}
+
+}
+
+onChildAdded(
+ref(db,"groups"),
+
+(data)=>{
+
+let group = data.val();
+
+let div =
+document.createElement("div");
+
+div.className = "group";
+
+div.innerHTML = `
+
+<h3>${group.name}</h3>
+
+<p>${group.type}</p>
+
+`;
+
+div.onclick = function(){
+
+joinGroup(group.name);
+
+};
+
+document.getElementById("groups")
+.appendChild(div);
+
+});
+
+window.joinGroup = function(name){
+
+currentGroup = name;
+
+document.getElementById("chatTitle")
+.innerText = name;
+
+document.getElementById("messages")
+.innerHTML = "";
+
+onChildAdded(
+ref(db,"messages/"+name),
+
+(data)=>{
+
+let msg = data.val();
+
+document.getElementById("messages")
+.innerHTML += `
+
+<div class="msg">
+
+<img src="${msg.photo}">
+
+<b>${msg.name}</b>
+
+<br>
+
+<small>${msg.email}</small>
+
+<p>${msg.text}</p>
+
+<small>${msg.time}</small>
+
+</div>
+
+`;
+
+let box =
+document.getElementById("messages");
+
+box.scrollTop =
+box.scrollHeight;
+
+});
+
+}
+
+window.sendMessage = function(){
+
+let text =
+document.getElementById("messageInput")
+.value;
+
+if(text != "" &&
+currentGroup != ""){
+
+push(
+ref(db,"messages/"+currentGroup),
+
+{
+
+name:
+currentUser.displayName,
+
+email:
+currentUser.email,
+
+photo:
+document.getElementById("photo").src,
+
+text:text,
+
+time:
+new Date()
+.toLocaleTimeString()
+
+});
+
+document.getElementById("messageInput")
+.value = "";
+
+}
+
+}
+
+window.searchGroup = function(){
+
+let value =
+document.getElementById("search")
+.value.toLowerCase();
+
+let groups =
+document.querySelectorAll(".group");
+
+groups.forEach(g=>{
+
+if(
+g.innerText.toLowerCase()
+.includes(value)
+){
+
+g.style.display = "block";
+
+}else{
+
+g.style.display = "none";
+
+}
+
+});
+
+}
+
+</script>
+
+</body>
+</html>
